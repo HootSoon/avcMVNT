@@ -1,98 +1,237 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/dnn.hpp>
-#include <iostream>
 #include <fstream>
-#include <opencv2/dnn/all_layers.hpp>
+#include <iostream>
 
 using namespace cv;
+using namespace cv::dnn;
 using namespace std;
-using namespace dnn;
 
-int main() {
-    string model_path = "models/yolov26n.onnx";
+int main()
+{
+    const string model_path = "models/yolov26n.onnx";
+    const string names_path = "models/names.txt";
+
     vector<string> class_names;
-    ifstream ifs(string(file_path + "").c_str());
-    string line; 
+    ifstream names_file(names_path);
 
-    //load in classnames from file location
-    while (getline(ifs, line))
+    if (!names_file.is_open())
     {
-        cout << line << endl;
+        cout << "Cannot open file: " << names_path << endl;
+        return -1;
+    }
+
+    string line;
+    while (getline(names_file, line))
+    {
         class_names.push_back(line);
     }
 
-    //auto net = readNet(file_path + "/*weights*/", file_path + "/*architecture*/", "TensorFlow");
-
-    VideoCapture cap(0);
-
-    //run on either cpu or gpu 
-    //net.setPreferableBackend(DNN_BACKEND_CUDA);
-    //net.setPreferableTarget(DNN_TARGET_CUDA);
-
-    float min_confidence_score = 0.5;
-
-    while(cap.isOpened())
+    Net net = readNetFromONNX(model_path);
+    if (net.empty())
     {
-        //load image
+        cout << "Cannot load ONNX model: " << model_path << endl;
+        return -1;
+    }
+
+    VideoCapture camera(0);
+    if (!camera.isOpened())
+    {
+        cout << "Cannot open the webcam" << endl;
+        return -1;
+    }
+
+    const Size model_size(640, 640);
+    const float minimum_score = 0.5f;
+    const float nms_threshold = 0.45f;
+
+    while (true)
+    {
         Mat image;
-        bool isSuccess = cap.read(image);
-
-
-        if (!isSuccess)
+        if (!camera.read(image))
         {
-            cout << "Cannot load image" << endl;
+            cout << "Cannot read a webcam frame" << endl;
             break;
         }
 
-        int image_height = image.cols;
-        int image_width = image.rows;
+        double start_time = (double)getTickCount();
 
-        auto start = getTickCount();
-
-        //creates a blob from the image
-        Mat blob = blobFromImage(image, 1.0, Size(300, 300), Scalar(127.5, 127.5, 127.5), true, false);
+        Mat blob = blobFromImage(
+            image,
+            1.0 / 255.0,
+            model_size,
+            Scalar(),
+            true,
+            false
+        );
 
         net.setInput(blob);
-
         Mat output = net.forward();
 
-        auto end = getTickCount();
+        vector<Rect> boxes;
+        vector<float> confidence_scores;
+        vector<int> class_ids;
 
-        //Matrix that contains (confidence score, class id, bounding box coords)
-        Mat results(output.size[2], output.size[3], CV_32F, output.ptr<float>());
-
-        for(int i = 0; i < results.rows; i++)
+        if (output.dims == 3)
         {
-            int class_id = int(results.at<float>(i, 1));
-            float confidence = results.at<float>(i, 2);
+            Mat detections = output.reshape(1, output.size[1]);
 
-            if(confidence > min_confidence_score)
+            // Format [1, candidates, 6]
+            // 6 = x1, y1, x2, y2, confidence, class_id
+            if (detections.cols == 6)
             {
-                //draw bounding box around detected object
-                int bboxX = int(results.at<float>(i, 3) * image.cols);
-                int bboxY = int(results.at<float>(i, 4) * image.rows);
-                int bboxWidth = int(results.at<float>(i, 5) * image.cols - bboxX);
-                int bboxHeight = int(results.at<float>(i, 6) * image.rows - bboxY);
-                rectangle(image, Point(bboxX, bboxY), Point(bboxX + bboxWidth, bboxY+bboxHeight), Scalar(0, 0, 255), 2);
-                string class_name = class_names[class_id-1];
-                putText(image, class_name + " "+ to_string(int(confidence*100)) + "%", Point(bboxX, bboxY-10), FONT_HERSHEY_SIMPLEX, 1.5, Scalar(0, 0, 255), 2);
+                for (int i = 0; i < detections.rows; i++)
+                {
+                    float score = detections.at<float>(i, 4);
+                    int class_id = (int)detections.at<float>(i, 5);
+
+                    if (score < minimum_score)
+                        continue;
+
+                    int left = cvRound(detections.at<float>(i, 0) *
+                                       image.cols / model_size.width);
+                    int top = cvRound(detections.at<float>(i, 1) *
+                                      image.rows / model_size.height);
+                    int right = cvRound(detections.at<float>(i, 2) *
+                                        image.cols / model_size.width);
+                    int bottom = cvRound(detections.at<float>(i, 3) *
+                                         image.rows / model_size.height);
+
+                    boxes.push_back(Rect(left, top, right - left, bottom - top));
+                    confidence_scores.push_back(score);
+                    class_ids.push_back(class_id);
+                }
             }
-
-            auto totalTime = (end - start) / getTickFrequency();
-            cout << "Total time: " << totalTime << endl;
-
-            putText(image, "FPS: " + to_string(int(1 / totalTime)), Point(50, 50), FONT_HERSHEY_SIMPLEX, 1.5, Scalar(0, 0, 255), 2);
-            imshow("image", image);
-
-            int k = waitKey(10);
-            if(k == 113)
+            else
             {
-                break;
+                // Raw format
+                Mat candidates;
+                if (detections.rows > detections.cols)
+                    candidates = detections.t();
+                else
+                    candidates = detections;
+
+                if (candidates.cols < 5)
+                {
+                    cout << "Unexpected ONNX output format" << endl;
+                    continue;
+                }
+
+                for (int i = 0; i < candidates.rows; i++)
+                {
+                    float center_x = candidates.at<float>(i, 0);
+                    float center_y = candidates.at<float>(i, 1);
+                    float box_width = candidates.at<float>(i, 2);
+                    float box_height = candidates.at<float>(i, 3);
+
+                    float best_score = 0.0f;
+                    int class_id = -1;
+                    
+                    //class scores
+                    for (int c = 4; c < candidates.cols; c++)
+                    {
+                        float score = candidates.at<float>(i, c);
+                        if (score > best_score)
+                        {
+                            best_score = score;
+                            class_id = c - 4;
+                        }
+                    }
+
+                    if (best_score < minimum_score)
+                        continue;
+
+                    int left = cvRound(
+                        (center_x - box_width * 0.5f) *
+                        image.cols / model_size.width
+                    );
+                    int top = cvRound(
+                        (center_y - box_height * 0.5f) *
+                        image.rows / model_size.height
+                    );
+                    int width = cvRound(
+                        box_width * image.cols / model_size.width
+                    );
+                    int height = cvRound(
+                        box_height * image.rows / model_size.height
+                    );
+
+                    boxes.push_back(Rect(left, top, width, height));
+                    confidence_scores.push_back(best_score);
+                    class_ids.push_back(class_id);
+                }
             }
         }
-        
+        else
+        {
+            cout << "Unexpected ONNX output dimensions: "
+                 << output.dims << endl;
+            continue;
+        }
+
+        vector<int> kept_boxes;
+        NMSBoxes(
+            boxes,
+            confidence_scores,
+            minimum_score,
+            nms_threshold,
+            kept_boxes
+        );
+
+        for (int index : kept_boxes)
+        {
+            Rect box = boxes[index];
+            int class_id = class_ids[index];
+
+            if (class_id < 0 || class_id >= (int)class_names.size())
+                continue;
+
+            rectangle(
+                image,
+                box,
+                Scalar(0, 0, 255),
+                2
+            );
+
+            string label =
+                class_names[class_id] + " " +
+                to_string((int)(confidence_scores[index] * 100)) + "%";
+
+            int label_y = max(box.y - 10, 20);
+            putText(
+                image,
+                label,
+                Point(box.x, label_y),
+                FONT_HERSHEY_SIMPLEX,
+                0.7,
+                Scalar(0, 0, 255),
+                2
+            );
+        }
+
+        double elapsed_seconds =
+            ((double)getTickCount() - start_time) / getTickFrequency();
+        int fps = elapsed_seconds > 0.0
+            ? (int)(1.0 / elapsed_seconds)
+            : 0;
+
+        putText(
+            image,
+            "FPS: " + to_string(fps),
+            Point(50, 50),
+            FONT_HERSHEY_SIMPLEX,
+            1.0,
+            Scalar(0, 0, 255),
+            2
+        );
+
+        imshow("YOLO Object Detection", image);
+
+        if (waitKey(10) == 'q')
+            break;
     }
 
-    cap.release();
+    camera.release();
     destroyAllWindows();
+    return 0;
 }
