@@ -106,7 +106,7 @@ int main()
             {
                 // Raw format
                 Mat candidates;
-                if (detections.rows > detections.cols)
+                if (detections.rows < detections.cols)
                     candidates = detections.t();
                 else
                     candidates = detections;
