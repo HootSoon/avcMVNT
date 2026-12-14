@@ -3,6 +3,7 @@
 #include "manipulation/roarm_ik.hh"
 #include "utility/controller/controller.hh"
 #include "utility/cameras/cameras.hh"
+#include "objectDetection/OnnxAI.hh"
 #include <unistd.h>
 #include <iostream>
 #include <chrono>
@@ -15,6 +16,9 @@ Can work together.
 
 11/23/2026 - HR
 Needs AI added once adri gets that going
+
+12/14/2026 - HR
+Implementing new OnnxAI Class
 */
 
 
@@ -26,6 +30,8 @@ microcontroller stm32("/dev/ttyACM0", 115200);
 roarm arm("/dev/ttyUSB0", 115200);
 ik_solver armIK(&arm);
 cv_webcam webcam(0); 
+
+OnnxAI ai("../objectDetection/openCV/models/yolov26n.onnx", "../objectDetection/openCV/models/names.txt");
 
 
 
@@ -56,6 +62,7 @@ int main(){
     controller.open();
     controller.startPolling();
     arm.poll_pose();
+    ai.InitalizeAI();
 
     while(true){
 
@@ -63,8 +70,13 @@ int main(){
         // Get camera frame
         read_Con = cam.update_frame(frame);
 
+        // AI Detections
+        detections detect = ai.ParseImage(frame);
+        cv::mat annotatedFrame = ai.AnnotateImage(frame, detect);
+        //
+
         if(read_Con){
-            cam.display_frame(frame);
+            cam.display_frame(annotatedFrame);
         }
 
         // Get encoder serial packet & compute distances

@@ -54,7 +54,7 @@ detections OnnxAI::ParseImage(cv::Mat& image){
 
 
 
-OnnxAI::detections OnnxAI::ParseDetection(cv::Mat& detection, cv::Mat& image){
+detections OnnxAI::ParseDetection(cv::Mat& detection, cv::Mat& image){
     cv::Mat detectionFormatted = detection.reshape(1, detection.size[1]);
 
     detections objDetects;

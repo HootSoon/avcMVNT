@@ -79,6 +79,7 @@ set(SHARED_SOURCES
     ../encoded/driveOdometry.cpp
     ../utility/controller/controller.cpp
     ../manipulation/roarm_ik.cpp
+    ../objectDetection/OnnxAI.cpp
 )
 
 # 6. Shared Static Library
@@ -98,6 +99,7 @@ target_include_directories(arkov_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../encoded
     ${CMAKE_CURRENT_SOURCE_DIR}/../utility/controller
     ${CMAKE_CURRENT_SOURCE_DIR}/../manipulation
+    ${CMAKE_CURRENT_SOURCE_DIR}/../objectDetection
     ${unilidar_sdk2_SOURCE_DIR}/unitree_lidar_sdk/include
     ${OpenCV_INCLUDE_DIRS}
 )
