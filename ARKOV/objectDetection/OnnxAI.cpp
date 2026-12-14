@@ -124,7 +124,8 @@ detections OnnxAI::ParseDetection(
 void OnnxAI::AnnotateImage(cv::Mat& image, detections& detect){
     std::vector<int> kept_boxes;
 
-    cv::dnn::NMSBoxesBatched(
+    // Might be able to change to batched , and also then takes in the class Id's
+    cv::dnn::NMSBoxes(
         detect.boxes,
         detect.confidence_scores,
         minimum_score,
@@ -179,6 +180,4 @@ void OnnxAI::AnnotateImage(cv::Mat& image, detections& detect){
         cv::Scalar(0, 0, 255),
         2
     );
-
-    return image;
 }

@@ -29,7 +29,7 @@ controller controller("/dev/input/js0");
 microcontroller stm32("/dev/ttyACM0", 115200);
 roarm arm("/dev/ttyUSB0", 115200);
 ik_solver armIK(&arm);
-cv_webcam cam(0); 
+cv_Webcam cam(0); 
 
 OnnxAI ai("../../objectDetection/openCV/models/yolov26n.onnx", "../../objectDetection/openCV/models/names.txt");
 
