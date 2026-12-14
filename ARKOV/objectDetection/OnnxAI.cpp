@@ -54,45 +54,77 @@ detections OnnxAI::ParseImage(cv::Mat& image){
 
 
 
-detections OnnxAI::ParseDetection(cv::Mat& detection, cv::Mat& image){
-    cv::Mat detectionFormatted = detection.reshape(1, detection.size[1]);
-
+detections OnnxAI::ParseDetection(
+    cv::Mat& detection, cv::Mat& image)
+{
     detections objDetects;
 
-    // Format [1, candidates, 6]
-    // 6 = x1, y1, x2, y2, confidence, class_id
-    if (detectionFormatted.cols == 6)
+    if (detection.dims != 3 ||
+        detection.size[0] != 1 ||
+        detection.size[1] != 4 + (int)class_names.size() ||
+        detection.type() != CV_32F)
     {
-        for (int i = 0; i < detectionFormatted.rows; i++)
-        {
-            float score = detectionFormatted.at<float>(i, 4);
-            int class_id = (int)detectionFormatted.at<float>(i, 5);
-
-            if (score < minimum_score)
-                continue;
-
-            int left = cvRound(detectionFormatted.at<float>(i, 0) *
-                                image.cols / model_size.width);
-            int top = cvRound(detectionFormatted.at<float>(i, 1) *
-                                image.rows / model_size.height);
-            int right = cvRound(detectionFormatted.at<float>(i, 2) *
-                                image.cols / model_size.width);
-            int bottom = cvRound(detectionFormatted.at<float>(i, 3) *
-                                    image.rows / model_size.height);
-
-            objDetects.boxes.push_back(cv::Rect(left, top, right - left, bottom - top));
-            objDetects.confidence_scores.push_back(score);
-            objDetects.class_ids.push_back(class_id);
-        }
+        std::cerr << "Unexpected ONNX output format"
+                  << std::endl;
+        return objDetects;
     }
-    return(objDetects);
-} 
+
+    cv::Mat candidates =
+        detection.reshape(1, detection.size[1]).t();
+
+    float scaleX = (float)image.cols / model_size.width;
+    float scaleY = (float)image.rows / model_size.height;
+
+    for (int i = 0; i < candidates.rows; i++)
+    {
+        const float* data = candidates.ptr<float>(i);
+
+        float center_x = data[0];
+        float center_y = data[1];
+        float width = data[2];
+        float height = data[3];
+
+        float best_score = 0.0f;
+        int class_id = -1;
+
+        for (int c = 4; c < candidates.cols; c++)
+        {
+            if (data[c] > best_score)
+            {
+                best_score = data[c];
+                class_id = c - 4;
+            }
+        }
+
+        if (best_score < minimum_score)
+            continue;
+
+        int left = cvRound((center_x - width * 0.5f) * scaleX);
+        int top = cvRound((center_y - height * 0.5f) * scaleY);
+
+        int box_width = cvRound(width * scaleX);
+        int box_height = cvRound(height * scaleY);
+
+        cv::Rect box(left, top, box_width, box_height);
+
+        box &= cv::Rect(0, 0, image.cols, image.rows);
+
+        if (box.empty())
+            continue;
+
+        objDetects.boxes.push_back(box);
+        objDetects.confidence_scores.push_back(best_score);
+        objDetects.class_ids.push_back(class_id);
+    }
+
+    return objDetects;
+}
 
 
-cv::Mat OnnxAI::AnnotateImage(cv::Mat& image, detections detect){
+void OnnxAI::AnnotateImage(cv::Mat& image, detections& detect){
     std::vector<int> kept_boxes;
 
-    cv::dnn::NMSBoxes(
+    cv::dnn::NMSBoxesBatched(
         detect.boxes,
         detect.confidence_scores,
         minimum_score,

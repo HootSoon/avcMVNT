@@ -29,9 +29,9 @@ controller controller("/dev/input/js0");
 microcontroller stm32("/dev/ttyACM0", 115200);
 roarm arm("/dev/ttyUSB0", 115200);
 ik_solver armIK(&arm);
-cv_webcam webcam(0); 
+cv_webcam cam(0); 
 
-OnnxAI ai("../objectDetection/openCV/models/yolov26n.onnx", "../objectDetection/openCV/models/names.txt");
+OnnxAI ai("../../objectDetection/openCV/models/yolov26n.onnx", "../../objectDetection/openCV/models/names.txt");
 
 
 
@@ -59,24 +59,43 @@ int main(){
     cv::Mat frame;
     //------------------
 
+
+    try
+    {
+        if (ai.InitalizeAI() != 0)
+        {
+            std::cerr << "AI initialization failed" << std::endl;
+            return 1;
+        }
+    }
+    catch (const cv::Exception& e)
+    {
+        std::cerr << e.what() << std::endl;
+        return 1;
+    }
+
+
+
     controller.open();
     controller.startPolling();
     arm.poll_pose();
-    ai.InitalizeAI();
-
+    
     while(true){
 
 
         // Get camera frame
         read_Con = cam.update_frame(frame);
 
-        // AI Detections
-        detections detect = ai.ParseImage(frame);
-        cv::mat annotatedFrame = ai.AnnotateImage(frame, detect);
-        //
+        
 
-        if(read_Con){
-            cam.display_frame(annotatedFrame);
+        if(read_Con && !frame.empty()){
+
+            // AI Detections
+            detections detect = ai.ParseImage(frame);
+            ai.AnnotateImage(frame, detect);
+            //
+
+            cam.display_frame(frame);
         }
 
         // Get encoder serial packet & compute distances

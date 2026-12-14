@@ -22,8 +22,8 @@ class OnnxAI{
     explicit OnnxAI(std::string AI_model, std::string AI_names);
     int InitalizeAI();
     
-    detections ParseImage(cv::Mat& detection, cv::Mat& image);
-    cv::Mat AnnotateImage(cv::Mat& image, detections detect);
+    detections ParseImage(cv::Mat& image);
+    void AnnotateImage(cv::Mat& image, detections& detect);
 
     private:
     std::string model_path;
