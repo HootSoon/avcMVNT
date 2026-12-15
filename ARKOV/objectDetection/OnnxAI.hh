@@ -24,6 +24,7 @@ class OnnxAI{
     
     detections ParseImage(cv::Mat& image);
     void AnnotateImage(cv::Mat& image, detections& detect);
+    std::vector<int> kept_boxes;
 
     private:
     std::string model_path;

@@ -46,7 +46,7 @@ float pidController::calculate(float value, float deltaT){
     if(value >= 0.01f){
         output += STATIC_FORWARD;
     }else{ if (value <= -0.01f)
-        output -+ STATIC_FORWARD;
+        output -= STATIC_FORWARD;
     }
 
     

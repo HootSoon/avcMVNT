@@ -122,7 +122,7 @@ detections OnnxAI::ParseDetection(
 
 
 void OnnxAI::AnnotateImage(cv::Mat& image, detections& detect){
-    std::vector<int> kept_boxes;
+    
 
     // Might be able to change to batched , and also then takes in the class Id's
     cv::dnn::NMSBoxes(

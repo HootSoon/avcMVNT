@@ -124,6 +124,7 @@ set(TEST_SOURCES
     drive_controller_arm.cpp
     pid_controller_vel.cpp
     drive_controller_arm_cam_ai.cpp
+    cam_ai_centerDrive.cpp
 )
 
 foreach(test_file ${TEST_SOURCES})
