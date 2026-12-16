@@ -95,7 +95,8 @@ int main(){
     read_Con = cam.update_frame(frame);
 
     pidSetL = 0.0f;
-    pidSetR = 0.0f;
+    pidSetR = 0.0f;.0691181 | Camera Error: 0.65 | Target: 0, 0 | Measured: 0, 0 | Command: 0, 0
+Hz: 14.1032 | dt: 
 
         if(read_Con && !frame.empty()){
 

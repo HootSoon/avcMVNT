@@ -46,7 +46,7 @@ void VoxelGrid::bresenham3D(double x1, double y1, double z1, double x2, double y
     brensenhamsLineAlgorithm(gx1, gy1, gz1, gx2, gy2, gz2);
 }
 
-void brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2) {
+void VoxelGrid::brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2) {
     int dx = (x2 - x1);
     int dy = (y2 - y1);
     int dz = (z2 - z1);
@@ -60,13 +60,13 @@ void brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2) {
     dy = std::abs(dy);
     dz = std::abs(dz);
 
-    traversedPoints.push_back({x1, y1, z1});
 
 
     if (dx >= dy && dx >= dz) {
         int p1 = 2 * dy - dx; 
         int p2 = 2 * dz - dx; 
         while (x2 != x1) {
+            if(!inside({x1, y1, z1})) return;
             updateVoxelMiss(x1, y1, z1, 2);
 
             x1 += xs; 
@@ -80,6 +80,7 @@ void brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2) {
         int p1 = 2 * dx - dy; 
         int p2 = 2 * dz - dy; 
         while (y2 != y1) { 
+            if(!inside({x1, y1, z1})) return;
             updateVoxelMiss(x1, y1, z1, 2);
 
             y1 += ys; 
@@ -93,6 +94,7 @@ void brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2) {
         int p1 = 2 * dx - dz; 
         int p2 = 2 * dy - dz; 
         while (z2 != z1) {
+            if(!inside({x1, y1, z1})) return;
             updateVoxelMiss(x1, y1, z1, 2);
 
             z1 += zs; 

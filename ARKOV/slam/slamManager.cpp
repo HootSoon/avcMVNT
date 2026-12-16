@@ -1,50 +1,92 @@
 #include "slamManager.hh"
 #include "particleFilter.hh"
-#include "driveOdometry.hh"
-#include "voxel_map.hh"
 #include "lidar.hh"
-
-#include <vector>
+#include "lidarFrame.hh"
 #include <iostream>
 
-#include "types.hh" 
-
-#ifndef SENSOR_Z_OFFSET
-#define SENSOR_Z_OFFSET 0.15 // Set physical sensor mounting Z offset in meters
-#endif
-
-
 slamManager::slamManager(particleFilter* p_filter, driveOdometry* d_odom, VoxelGrid* v_map, lidar* l_sensor)
-    : pf(p_filter), driveOdom(d_odom), map(v_map), ld(l_sensor){
-        curx = 0.0;
-        cury = 0.0;
+    : pf(p_filter), driveOdom(d_odom), map(v_map), ld(l_sensor){}
+
+bool slamManager::startPolling(){
+    if(worker.joinable() || !map || !ld || !pf) return false;
+    if(!ld->initalize()) return false;
+
+    {
+        std::lock_guard<std::mutex> lock(mapMutex);
+        published.reset();
     }
 
-void slamManager::startUp() {
-    std::vector<LiDARPoint> scan = ld->getLatestScan();
-    Particle bestP = pf->getBestPose();
+    running = true;
+    try{
+        worker = std::thread(&slamManager::poll, this);
+    }catch(...){
+        running = false;
+        ld->cleanup();
+        throw;
+    }
 
-    for (const auto& pt : scan) {
-        map->bresenham3D(bestP.x, bestP.y, SENSOR_Z_OFFSET, pt.world_x, pt.world_y, pt.world_z);
+    return true;
+}
+
+void slamManager::stopPolling(){
+    running = false;
+    if(worker.joinable()){
+        worker.join();
+        ld->cleanup();
     }
 }
 
-void slamManager::update() {
-    float dist = 0.0, dtheta = 0.0, deltaT = 1;
-    // I input 0 for encoders for now
-    driveOdom->calcDistanceTraveled(0,0,1);
-    heading += dtheta;
+std::shared_ptr<const MapSnapshot> slamManager::getMap() const{
+    std::lock_guard<std::mutex> lock(mapMutex);
+    return published;
+}
 
-    float dx = std::cos((3.14159/180)*heading);
-    float dy = std::sin((3.14159/180)*heading);
+void slamManager::poll(){
+    using Clock = std::chrono::steady_clock;
+    auto nextPublish = Clock::now();
 
-    pf->predict(dx, dy, dtheta);
-    std::vector<LiDARPoint> scan = ld->getLatestScan();
-    pf->updateWeights(*map, scan);
-    pf->resample();
+    std::vector<LiDARPoint> scan;
+    double stamp = 0;
 
-    Particle bestP = pf->getBestPose();
-    for (const auto& pt : scan) {
-        map->bresenham3D(bestP.x, bestP.y, SENSOR_Z_OFFSET, pt.world_x, pt.world_y, pt.world_z);
+    try{
+        // Stationary test only. All particles start at the same pose.
+        Particle pose = pf->getBestPose();
+        lidarFrame::World world(pose);
+        GridCoord start = map->cell(world.origin());
+
+        if(!map->inside(start)){
+            std::cerr << "LiDAR origin is outside the grid" << std::endl;
+            running = false;
+            return;
+        }
+
+        while(running){
+            if(!ld->getLatestScan(scan, stamp)) continue;
+            auto received = Clock::now();
+
+            for(const auto& pt : scan){
+                Point hit = world.apply(pt.x, pt.y, pt.z);
+                GridCoord end = map->cell(hit);
+
+                map->brensenhamsLineAlgorithm(start.x, start.y, start.z,
+                                             end.x, end.y, end.z);
+            }
+
+            if(Clock::now() < nextPublish) continue;
+
+            // Copy outside the lock. Publish the pose, cloud and grid together.
+            std::shared_ptr<const MapSnapshot> next =
+                std::make_shared<MapSnapshot>(MapSnapshot{*map, pose, stamp, received, scan});
+
+            {
+                std::lock_guard<std::mutex> lock(mapMutex);
+                published.swap(next);
+            }
+            nextPublish = Clock::now() + std::chrono::milliseconds(100);
+        }
+    }
+    catch(const std::exception& e){
+        std::cerr << "LiDAR worker stopped - " << e.what() << std::endl;
+        running = false;
     }
 }

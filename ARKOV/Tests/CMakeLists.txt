@@ -75,13 +75,15 @@ set(SHARED_SOURCES
     ../encoded/driveOdometry.cpp
     ../utility/controller/controller.cpp
     ../manipulation/roarm_ik.cpp
+    ../slam/slamManager.cpp
+    ../voxelVisulization/voxel_map.cpp
+    ../utility/lidar/lidar.cpp
+    ../localization/particleFilter.cpp
     ../objectDetection/OnnxAI.cpp
 )
 
-#   ../slam/slamManager.cpp
-#   ../voxelVisulization/voxel_map.cpp
-#   ../utility/lidar/lidar.cpp
-#   ../localization/particleFilter.cpp
+
+
 
 # 6. Shared Static Library
 add_library(arkov_core STATIC ${SHARED_SOURCES})
@@ -97,13 +99,16 @@ target_include_directories(arkov_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../utility/controller
     ${CMAKE_CURRENT_SOURCE_DIR}/../manipulation
     ${CMAKE_CURRENT_SOURCE_DIR}/../objectDetection
+    ${CMAKE_CURRENT_SOURCE_DIR}/../slam
+    ${CMAKE_CURRENT_SOURCE_DIR}/../voxelVisulization
+    ${CMAKE_CURRENT_SOURCE_DIR}/../utility/lidar
+    ${CMAKE_CURRENT_SOURCE_DIR}/../localization
     ${unilidar_sdk2_SOURCE_DIR}/unitree_lidar_sdk/include
     ${OpenCV_INCLUDE_DIRS}
 )
-#    ${CMAKE_CURRENT_SOURCE_DIR}/../slam
-#    ${CMAKE_CURRENT_SOURCE_DIR}/../voxelVisulization
-#    ${CMAKE_CURRENT_SOURCE_DIR}/../utility/lidar
-#    ${CMAKE_CURRENT_SOURCE_DIR}/../localization
+
+
+
 
 # Architecture check for Unitree static binary
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")

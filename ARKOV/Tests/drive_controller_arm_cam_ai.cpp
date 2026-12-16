@@ -19,6 +19,9 @@ Needs AI added once adri gets that going
 
 12/14/2026 - HR
 Implementing new OnnxAI Class
+
+12/15/2026 - HR 
+This is mostly a useless test now, made some slight improvements from cam_ai_centerDrive.cpp 
 */
 
 

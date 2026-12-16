@@ -5,10 +5,6 @@
 #include "types.hh"
 #include <string>
 
-struct LiDARPoint {
-    float x, y, z; // vehicle coordinates in meters
-    float intensity;
-};
 
 class lidar{
 public:

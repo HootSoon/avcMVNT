@@ -1,5 +1,9 @@
 #include "lidar.hh"
 #include "types.hh"
+#include "lidarFrame.hh"
+#include <thread>
+#include <chrono>
+#include <cmath>
 
 lidar::lidar(std::string port){
     ld = unilidar_sdk2::createUnitreeLidarReader();
@@ -15,6 +19,7 @@ bool lidar::initalize(){
     return true;
 }
 
+// Obsolete Function
 unilidar_sdk2::PointCloudUnitree lidar::get_pointcloud(){
     ld->runParse();
     ld->getPointCloud(cloud);

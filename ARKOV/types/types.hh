@@ -29,7 +29,6 @@ struct Packet{
 
 struct LiDARPoint {
     float x, y, z;
-    float world_x, world_y, world_z;
     float intensity;
 };
 

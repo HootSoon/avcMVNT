@@ -3,7 +3,7 @@
 #include <cmath>
 #include <algorithm>
 #include <limits>
-#include "lidarFrame"
+#include "lidarFrame.hh"
 
 /*!
     \addtogroup SLAM
@@ -62,8 +62,7 @@ void particleFilter::updateWeights(const VoxelGrid& map, const std::vector<LiDAR
     for (auto& p : particles) {
         float log_weight = 0.0f;
         
-        const float cos_yaw = std::cos(p.theta);
-        const float sin_yaw = std::sin(p.theta);
+    
 
        
         lidarFrame::World world(p);
