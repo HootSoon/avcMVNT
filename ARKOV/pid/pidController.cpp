@@ -15,6 +15,13 @@ pidController::pidController(float p, float i, float d){
 }
 
 void pidController::setPoint(float newSetPoint){
+
+
+    // Reset integral when reversing direction
+    if(newSetPoint * setpoint < 0.0f){
+        integral = 0.0f;
+    }
+    
     setpoint = newSetPoint;
 }
 
@@ -43,9 +50,10 @@ float pidController::calculate(float value, float deltaT){
 
     output = (error * k_p) + (integral * k_i) + (deriv * k_d);
     
-    if(value >= 0.01f){
+    if(setpoint > 0.0f){
         output += STATIC_FORWARD;
-    }else{ if (value <= -0.01f)
+    }
+    else if(setpoint < 0.0f){
         output -= STATIC_FORWARD;
     }
 
