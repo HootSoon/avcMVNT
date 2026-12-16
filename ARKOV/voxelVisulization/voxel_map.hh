@@ -15,12 +15,14 @@ struct VoxelGrid {
         return (x * sizeY * sizeZ) + (y * sizeZ) + z;
     }
 
+
     void updateVoxelMiss(int x, int y, int z, uint8_t penalty);
     void updateVoxelHit(int x, int y, int z, uint8_t reward);
     void setVoxel(int x, int y, int z, uint8_t value);
     uint8_t getVoxel(int x, int y, int z) const;
     void metricToGrid(double x, double y, double z, int& gridX, int& gridY, int& gridZ) const;
     
+
     int getVoxelState(double x, double y, double z) const {
         int gx, gy, gz;
         metricToGrid(x, y, z, gx, gy, gz);
@@ -32,12 +34,31 @@ struct VoxelGrid {
         return -1;
     }
 
+
+    bool inside(GridCoord a) const{
+        return a.x >= 0 && a.x < sizeX && a.y >= 0 && a.y < sizeY && a.z >= 0 && a.z < sizeZ;
+    }
+
+
+    GridCoord cell(Point p) const{
+        GridCoord a;
+        metricToGrid(p.x, p.y, p.z, a.x, a.y, a.z);
+        return a;
+    }
+
+
+    Point center(GridCoord a) const{
+        return {(a.x - sizeX/2 + 0.5) * resolution, (a.y - sizeY/2 + 0.5) * resolution, (a.z + 0.5) * resolution};
+    }
+    
     // Raytracing bridge used by slamManager.cpp
     void bresenham3D(double x1, double y1, double z1, double x2, double y2, double z2);
+    void brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2);
+
 };
 
 
 
-std::vector<GridCoord> brensenhamsLineAlgorithm(int x1, int y1, int z1, int x2, int y2, int z2);
+
 
 #endif

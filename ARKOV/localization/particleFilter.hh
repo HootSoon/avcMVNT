@@ -35,10 +35,6 @@ private:
     static constexpr float ODOM_ROT_NOISE = 0.05f;          // 5% rotation scaling
     static constexpr float ODOM_ROT_BASE_NOISE = 0.0087266f;// Base rotation noise (radians)
 
-    // LiDAR Hardware Mounting Parameters
-    static constexpr float SENSOR_PITCH_DEG = 90.0f; 
-    static constexpr float SENSOR_Z_OFFSET = 0.5f;   
-
     // Endpoint Scoring Parameters
     static constexpr size_t SUBSAMPLE_STRIDE = 20; // optimization , only check nth point
     static constexpr float HIT_SCORE = 2.0f;       

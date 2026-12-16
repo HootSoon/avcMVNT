@@ -3,6 +3,7 @@
 #include <cmath>
 #include <algorithm>
 #include <limits>
+#include "lidarFrame"
 
 /*!
     \addtogroup SLAM
@@ -18,7 +19,7 @@ particleFilter::particleFilter(int count, float start_x, float start_y, float st
 
     //LOOP THROUGH PARTICLE NUM: assign positions, theta, weight, add to list
     for (int i = 0; i < num_particles; i++) {
-        Particle p;
+        Particle p{};
         p.x = start_x;
         p.y = start_y;
         p.theta = start_theta;
@@ -55,10 +56,6 @@ void particleFilter::predict(float delta_x, float delta_y, float delta_theta) {
 }
 
 void particleFilter::updateWeights(const VoxelGrid& map, const std::vector<LiDARPoint>& scan) {
-    // Convert header pitch degrees to radians and precompute trig
-    constexpr float PITCH_RAD = SENSOR_PITCH_DEG * (3.14159265359f / 180.0f);
-    static const float cos_pitch = std::cos(PITCH_RAD);
-    static const float sin_pitch = std::sin(PITCH_RAD);
 
     float max_log_weight = -std::numeric_limits<float>::infinity();
 
@@ -68,25 +65,13 @@ void particleFilter::updateWeights(const VoxelGrid& map, const std::vector<LiDAR
         const float cos_yaw = std::cos(p.theta);
         const float sin_yaw = std::sin(p.theta);
 
-        for (size_t i = 0; i < scan.size(); i += SUBSAMPLE_STRIDE) {
+       
+        lidarFrame::World world(p);
+
+        for(size_t i = 0; i < scan.size(); i += SUBSAMPLE_STRIDE){
             const auto& pt = scan[i];
-            
-            // Static LiDAR pitch offset
-            float pitched_x = (pt.x * cos_pitch) + (pt.z * sin_pitch);
-            float pitched_y = pt.y; 
-            float pitched_z = (-pt.x * sin_pitch) + (pt.z * cos_pitch);
-            
-            // Dynamic particle yaw rotation
-            float rotated_x = (pitched_x * cos_yaw) - (pitched_y * sin_yaw);
-            float rotated_y = (pitched_x * sin_yaw) + (pitched_y * cos_yaw);
-            float rotated_z = pitched_z; 
-            
-            // Map coordinates lookup
-            float map_x = p.x + rotated_x;
-            float map_y = p.y + rotated_y;
-            float map_z = SENSOR_Z_OFFSET + rotated_z; 
-            
-            int voxel_state = map.getVoxel(map_x, map_y, map_z);
+            Point hit = world.apply(pt.x, pt.y, pt.z);
+            int voxel_state = map.getVoxelState(hit.x, hit.y, hit.z);
             
             if (voxel_state == 1) { // 1 = OCCUPIED
                 log_weight += HIT_SCORE;
