@@ -43,8 +43,21 @@ void particleFilter::predict(float delta_x, float delta_y, float delta_theta) {
 
     // Add noise & odometry to particles on a curve
     for (auto& p : particles) {
-        p.x += delta_x + dist_x(rng);
-        p.y += delta_y + dist_y(rng);
+        // Calculate heading halfway through the movement
+        double mid = p.theta + delta_theta / 2.0;
+
+
+        // Convert vehicle movement into world movement
+        p.x += delta_x * std::cos(mid)
+            - delta_y * std::sin(mid)
+            + dist_x(rng);
+
+        p.y += delta_x * std::sin(mid)
+            + delta_y * std::cos(mid)
+            + dist_y(rng);
+
+
+        // Update particle heading
         p.theta += delta_theta + dist_theta(rng);
 
         // fmod makes sure rotation wraps 360->0 0->360

@@ -2,6 +2,7 @@
 #include "particleFilter.hh"
 #include "lidar.hh"
 #include "lidarFrame.hh"
+#include "driveOdometry.hh"
 #include <iostream>
 
 slamManager::slamManager(particleFilter* p_filter, driveOdometry* d_odom, VoxelGrid* v_map, lidar* l_sensor)
@@ -42,6 +43,7 @@ std::shared_ptr<const MapSnapshot> slamManager::getMap() const{
 }
 
 void slamManager::poll(){
+
     using Clock = std::chrono::steady_clock;
     auto nextPublish = Clock::now();
 
@@ -49,44 +51,123 @@ void slamManager::poll(){
     double stamp = 0;
 
     try{
-        // Stationary test only. All particles start at the same pose.
-        Particle pose = pf->getBestPose();
-        lidarFrame::World world(pose);
-        GridCoord start = map->cell(world.origin());
 
-        if(!map->inside(start)){
-            std::cerr << "LiDAR origin is outside the grid" << std::endl;
-            running = false;
-            return;
-        }
+        // Initial vehicle position
+        Particle pose = pf->getBestPose();
+
 
         while(running){
+
+            // Get the latest LiDAR scan
             if(!ld->getLatestScan(scan, stamp)) continue;
+
             auto received = Clock::now();
 
-            for(const auto& pt : scan){
-                Point hit = world.apply(pt.x, pt.y, pt.z);
-                GridCoord end = map->cell(hit);
 
-                map->brensenhamsLineAlgorithm(start.x, start.y, start.z,
-                                             end.x, end.y, end.z);
+            // Get accumulated encoder movement
+            double distance = 0.0;
+            double angle = 0.0;
+
+            if(driveOdom){
+
+                std::lock_guard<std::mutex> lock(driveOdom->motionMutex);
+
+                // Wait for initial encoder data
+                if(driveOdom->lastUpdate == Clock::time_point{}){
+                    continue;
+                }
+
+                // Ignore scans when encoder data is outdated
+                if(received - driveOdom->lastUpdate >
+                   std::chrono::milliseconds(250)){
+                    continue;
+                }
+
+                distance = driveOdom->pendingDist;
+                angle = driveOdom->pendingAngle;
+
+                // Reset accumulated movement
+                driveOdom->pendingDist = 0.0;
+                driveOdom->pendingAngle = 0.0;
             }
 
+
+            // Particle filter localization
+            if(distance != 0.0 || angle != 0.0){
+
+                // Predict where the vehicle moved
+                pf->predict(distance, 0.0f, angle);
+
+                // Compare LiDAR scan against existing map
+                pf->updateWeights(*map, scan);
+
+                // Get most likely vehicle position
+                pose = pf->getBestPose();
+
+                // Generate next particle distribution
+                pf->resample();
+            }
+
+
+            // Update vehicle world coordinates
+            lidarFrame::World world(pose);
+
+            // Update LiDAR starting position
+            GridCoord start = map->cell(world.origin());
+
+
+            if(!map->inside(start)){
+
+                std::cerr << "LiDAR origin is outside the grid"
+                          << std::endl;
+
+                running = false;
+                return;
+            }
+
+
+            // Update occupancy map using Bresenham
+            for(const auto& pt : scan){
+
+                Point hit = world.apply(pt.x, pt.y, pt.z);
+
+                GridCoord end = map->cell(hit);
+
+                map->brensenhamsLineAlgorithm(
+                    start.x, start.y, start.z,
+                    end.x, end.y, end.z
+                );
+            }
+
+
+            // Limit map publishing frequency
             if(Clock::now() < nextPublish) continue;
 
-            // Copy outside the lock. Publish the pose, cloud and grid together.
-            std::shared_ptr<const MapSnapshot> next =
-                std::make_shared<MapSnapshot>(MapSnapshot{*map, pose, stamp, received, scan});
 
+            // Create map snapshot outside the mutex
+            std::shared_ptr<const MapSnapshot> next =
+                std::make_shared<MapSnapshot>(
+                    MapSnapshot{*map, pose, stamp, received, scan}
+                );
+
+
+            // Publish updated map
             {
                 std::lock_guard<std::mutex> lock(mapMutex);
                 published.swap(next);
             }
-            nextPublish = Clock::now() + std::chrono::milliseconds(100);
+
+
+            nextPublish = Clock::now()
+                        + std::chrono::milliseconds(100);
         }
     }
+
     catch(const std::exception& e){
-        std::cerr << "LiDAR worker stopped - " << e.what() << std::endl;
+
+        std::cerr << "LiDAR worker stopped - "
+                  << e.what() << std::endl;
+
         running = false;
     }
 }

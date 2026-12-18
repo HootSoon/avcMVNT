@@ -56,7 +56,7 @@ void printDebug(Packet counts, int speedL, int speedR, double distance){
 
     if(current){
         double heading = current->pose.theta * 180.0 / 3.14159265;
-        std::cout << " | Fixed map X : " << current->pose.x
+        std::cout << " | X : " << current->pose.x
                   << " | Y : " << current->pose.y
                   << " | Heading (deg) : " << heading
                   << " | Points : " << current->scan.size();
@@ -111,7 +111,7 @@ void drive(){
             }
             if(buffer.size() > 256) buffer.clear();
 
-            // The first packet sets the starting counts. Odometry stays separate from SLAM.
+            // Calculate encoder movement for odometry and SLAM
             auto now = Clock::now();
             if(updated){
                 float dt = std::chrono::duration<float>(now - lastEncoder).count();
