@@ -1,6 +1,7 @@
 #ifndef TYPES_HH
 #define TYPES_HH
 #include <vector>
+#include <cstdint>
 
 struct OdometryDelta{
     double deltaDist;
@@ -30,6 +31,20 @@ struct Packet{
 struct LiDARPoint {
     float x, y, z;
     float intensity;
+};
+
+struct PathGrid{
+    int sizeX, sizeY;
+
+    std::vector<uint8_t> blocked;
+
+    int getIndex(int x, int y) const{
+        return x * sizeY + y;
+    }
+
+    bool inside(int x, int y) const{
+        return x >= 0 && x < sizeX && y >= 0 && y < sizeY;
+    }
 };
 
 #endif

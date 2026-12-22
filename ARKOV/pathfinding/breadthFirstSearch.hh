@@ -1,21 +1,13 @@
 #ifndef BREADTHFIRSTSEARCH_HH
 #define BREADTHFIRSTSEARCH_HH
 
+#include "types.hh"
+#include <vector>
+
 class bfsSolver{
-public:
-    bfsSolver(int x, int y);
-    
-    // Update map computed by new scans
-    void updateMap();
-    void updateLocation();
-
-    // Solve steps based on current map and location
-    void solve();
-
-
-private:
-    int sizeX;
-    int sizeY;
+public:    
+     // Calculate shortest path between two grid coordinates
+    std::vector<GridCoord> solve(const PathGrid& map, GridCoord start, GridCoord target) const;
 
 };
 

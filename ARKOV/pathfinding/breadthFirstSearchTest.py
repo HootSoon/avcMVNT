@@ -90,6 +90,7 @@ def main():
         curVals = que[index]
         curx = curVals[0]
         cury = curVals[1]
+
         
         if map[curx][cury] == 3:
             target_found = True
