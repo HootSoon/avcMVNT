@@ -47,4 +47,9 @@ struct PathGrid{
     }
 };
 
+struct DriveCommand{
+    double leftVelocity;
+    double rightVelocity;
+};
+
 #endif
