@@ -80,6 +80,8 @@ set(SHARED_SOURCES
     ../utility/lidar/lidar.cpp
     ../localization/particleFilter.cpp
     ../objectDetection/OnnxAI.cpp
+    ../pathfinding/breadthFirstSearch.cpp
+    ../pathfinding/pathfinding.cpp
 )
 
 
@@ -103,6 +105,7 @@ target_include_directories(arkov_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../voxelVisulization
     ${CMAKE_CURRENT_SOURCE_DIR}/../utility/lidar
     ${CMAKE_CURRENT_SOURCE_DIR}/../localization
+    ${CMAKE_CURRENT_SOURCE_DIR}/../pathfinding
     ${unilidar_sdk2_SOURCE_DIR}/unitree_lidar_sdk/include
     ${OpenCV_INCLUDE_DIRS}
 )
