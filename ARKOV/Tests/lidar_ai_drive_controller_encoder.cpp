@@ -8,6 +8,8 @@
 #include "localization/particleFilter.hh"
 #include "slam/slamManager.hh"
 
+#include <algorithm>
+#include <vector>
 #include <chrono>     // Encoder timing and sensor timeouts
 #include <string>     // Buffer serial data and convert motor commands to text
 #include <sstream>    // Validate a complete encoder line
@@ -46,8 +48,47 @@ int motorSpeed(int stick){
 }
 
 
-void printDebug(Packet counts, int speedL, int speedR, double distance){
-    auto current = slam.getMap();
+// Probe the LiDAR directly before SLAM takes over the serial reader.
+// The SDK can block during a serial timeout, so this is a soft time limit.
+bool checkLidar(){
+    std::cout << "[LiDAR] Opening /dev/ttyACM1 before SLAM starts" << std::endl;
+
+    if(!ld.initalize()){
+        std::cerr << "[LiDAR] Initialization failed" << std::endl;
+        return false;
+    }
+
+    std::vector<LiDARPoint> scan;
+    double stamp = 0.0;
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
+
+    std::cout << "[LiDAR] Port open. Checking for a point cloud..." << std::endl;
+
+    while(running && std::chrono::steady_clock::now() < deadline){
+        if(ld.getLatestScan(scan, stamp)){
+            std::cout << "[LiDAR] Direct scan OK, points = " << scan.size() << std::endl;
+            return true;
+        }
+    }
+
+    std::cerr << "[LiDAR] No direct scan yet. Continuing with normal SLAM checks."
+              << std::endl;
+    return running.load();
+}
+
+
+// Show a short sample without dumping binary data to the terminal.
+std::string preview(std::string data){
+    data.resize(std::min(data.size(), std::size_t(60)));
+    for(char& c : data){
+        if(c < 32 || c > 126) c = '.';
+    }
+    return data;
+}
+
+
+void printDebug(Packet counts, int speedL, int speedR, double distance,
+                const std::shared_ptr<const MapSnapshot>& current){
 
     std::cout << "Controller : " << speedL << " , " << speedR
               << " | Counts : " << counts.leftCount << " , " << counts.rightCount
@@ -61,7 +102,7 @@ void printDebug(Packet counts, int speedL, int speedR, double distance){
                   << " | Heading (deg) : " << heading
                   << " | Points : " << current->scan.size();
     }else{
-        std::cout << " | Waiting for LiDAR";
+        std::cout << " | No SLAM snapshot yet";
     }
 
     std::cout << std::endl;
@@ -77,16 +118,27 @@ void drive(){
     Packet counts{};
     pollfd pad{controller.fd, 0, 0};
     bool ready = false;
-    int printCount = 0;
+    auto nextPrint = Clock::now();
+    size_t totalBytes = 0;
+    size_t validPackets = 0;
+    size_t rejected = 0;
+    std::string lastLine;
 
     try{
         while(running){
 
-            if(poll(&pad, 1, 0) < 0 || pad.revents != 0) break;
+            if(poll(&pad, 1, 0) < 0 || pad.revents != 0){
+                std::cerr << "[Controller] Poll failed or disconnected" << std::endl;
+                break;
+            }
 
             // Read only the bytes already waiting on the serial port.
             auto bytes = stm32.serialCom.available();
-            if(bytes) buffer += stm32.serialCom.read(bytes);
+            if(bytes){
+                std::string received = stm32.serialCom.read(bytes);
+                totalBytes += received.size();
+                buffer += received;
+            }
 
 
             // Get the latest complete encoder packet
@@ -95,7 +147,8 @@ void drive(){
 
             while((end = buffer.find('\n')) != std::string::npos){
 
-                std::istringstream line(buffer.substr(0, end));
+                lastLine = buffer.substr(0, end);
+                std::istringstream line(lastLine);
                 buffer.erase(0, end + 1);
 
                 // Remove encoder packet prefix
@@ -109,21 +162,25 @@ void drive(){
 
 
                 // Parse left and right encoder counts
-                if(!(line >> next.leftCount >> colon >> next.rightCount)) continue;
+                if(!(line >> next.leftCount >> colon >> next.rightCount) ||
+                   colon != ':' ||
+                   (first == '<' && line.get() != '>') ||
+                   (first == '[' && line.get() != ']') ||
+                   (line >> extra)){
+                    rejected++;
+                    continue;
+                }
 
-                if(colon != ':') continue;
-
-                if(first == '<' && line.get() != '>') continue;
-                if(first == '[' && line.get() != ']') continue;
-
-                if(line >> extra) continue;
-
-
+                validPackets++;
                 counts = next;
                 updated = true;
             }
 
-            if(buffer.size() > 256) buffer.clear();
+            if(buffer.size() > 256){
+                lastLine = buffer.substr(0, 60);
+                rejected++;
+                buffer.clear();
+            }
 
             // Calculate encoder movement for odometry and SLAM
             auto now = Clock::now();
@@ -158,11 +215,39 @@ void drive(){
             stm32.send_Message("L:" + std::to_string(speedL) +
                               " R:" + std::to_string(speedR), "NON");
 
-            // Print about five times a second
-            printCount++;
-            if(printCount == 10){
-                printDebug(counts, speedL, speedR, distance);
-                printCount = 0;
+            // Print twice a second, using the same snapshot as the drive checks.
+            if(now >= nextPrint){
+                nextPrint = now + std::chrono::milliseconds(500);
+
+                std::cout << "\n[STM32] bytes=" << totalBytes
+                          << " valid=" << validPackets << " rejected=" << rejected
+                          << " pending=" << buffer.size()
+                          << " sample=[" << preview(lastLine.empty() ? buffer : lastLine) << "]\n";
+
+                std::cout << "[Encoder] OK=" << encoderOK << " age_ms=";
+                if(haveCounts)
+                    std::cout << std::chrono::duration_cast<std::chrono::milliseconds>(
+                        now - lastEncoder).count();
+                else std::cout << "never";
+
+                std::cout << " | [SLAM] OK=" << lidarOK << " age_ms=";
+                if(current)
+                    std::cout << std::chrono::duration_cast<std::chrono::milliseconds>(
+                        Clock::now() - current->received).count();
+                else std::cout << "never";
+
+                std::cout << "\n[Drive] raw sticks=" << sticks[3] << "," << sticks[1]
+                          << " ready=" << ready << " | ";
+
+                if(!haveCounts) std::cout << "Waiting for valid encoder packet";
+                else if(!encoderOK) std::cout << "Stale encoder data";
+                else if(!current) std::cout << "Waiting for first SLAM map";
+                else if(!lidarOK) std::cout << "Stale SLAM map";
+                else if(!ready) std::cout << "Center both sticks";
+                else std::cout << "Manual drive enabled";
+
+                std::cout << "\n";
+                printDebug(counts, speedL, speedR, distance, current);
             }
 
             usleep(20000);
@@ -191,7 +276,28 @@ int main(){
     if(ai.InitalizeAI() != 0) return 1;
     if(!controller.open()) return 1;
     if(!controller.startPolling()) return 1;
-    if(!slam.startPolling()) return 1;
+    std::cout << "[STM32] /dev/ttyACM0 at 115200. Keep sticks centered." << std::endl;
+
+    try{
+        if(!checkLidar()) {
+            controller.stopPolling();
+            return 1;
+        }
+
+        // Discard old telemetry accumulated during AI and LiDAR initialization.
+        stm32.serialCom.flushInput();
+
+        if(!slam.startPolling()){
+            std::cerr << "[SLAM] Failed to start polling" << std::endl;
+            controller.stopPolling();
+            return 1;
+        }
+    }
+    catch(const std::exception& e){
+        std::cerr << "[Startup] " << e.what() << std::endl;
+        controller.stopPolling();
+        return 1;
+    }
 
     std::thread driveThread(drive);
 
@@ -220,3 +326,4 @@ int main(){
     controller.stopPolling();
     return 0;
 }
+
