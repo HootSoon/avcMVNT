@@ -3,7 +3,7 @@
 #include <memory>
 
 /*
-THIS IS AN INCREDIBLY SIMPLE TEST
+THIS IS AN INCREDIBLY SIMPLE TEST (worked)
 
 12/21/2026 - HR
 main purpose of this is to really just compile and run a pathfinding solution

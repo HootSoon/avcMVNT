@@ -22,6 +22,15 @@
 #include <exception>  // Handle camera and serial errors
 #include <cstdlib>    // std::abs for the joystick deadband
 
+/*
+12/23/2026 - HR
+
+This tests the lidar with the encoders, AI detection, Localization , and slam all simultaniously.
+There is alot going on so its mainyl a test of if everything is capable of working together and outputting values.
+Accuracy is to be tested on other tests.
+
+*/
+
 // Test manual driving, LiDAR mapping and AI detection together.
 
 controller controller("/dev/input/js0");

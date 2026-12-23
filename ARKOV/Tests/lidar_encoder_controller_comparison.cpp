@@ -17,6 +17,15 @@
 #include <string>
 #include <unistd.h>
 
+/*
+12/23-2026 - HR
+
+This is a modified version of lidar_ai_drive_controller_encoder.cpp that compares the encoder-only odometry with the 
+LiDAR particle filter during manual driving. This allows us to compare the accuracy of the encoder only or with the
+particle filter to make sure its not just making things worse. But we can tweak the particle filter significantly to 
+have more control or less and should be able to make it more accurate than pure encoder. Ideally its better.
+*/
+
 // Compare encoder-only odometry with the LiDAR particle filter during manual driving.
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
