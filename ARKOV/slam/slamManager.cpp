@@ -117,7 +117,8 @@ void slamManager::poll(){
 
 
             if(!map->inside(start)){
-
+                // Currently this breaks the whole slam if the LiDAR origin is outside the map. We should probably figure 
+                // out a better way to handle this
                 std::cerr << "LiDAR origin is outside the grid"
                           << std::endl;
 
