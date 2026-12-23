@@ -88,27 +88,41 @@ void drive(){
             auto bytes = stm32.serialCom.available();
             if(bytes) buffer += stm32.serialCom.read(bytes);
 
-            // Get the latest complete left:right packet.
+
+            // Get the latest complete encoder packet
             bool updated = false;
             size_t end;
+
             while((end = buffer.find('\n')) != std::string::npos){
+
                 std::istringstream line(buffer.substr(0, end));
                 buffer.erase(0, end + 1);
 
+                // Remove encoder packet prefix
                 int first = line.peek();
-                if(first == '<' || first == '[') line.get();
+
+                if(first == '<' || first == '[' || first == 'E') line.get();
+
 
                 Packet next{};
                 char colon, extra;
+
+
+                // Parse left and right encoder counts
                 if(!(line >> next.leftCount >> colon >> next.rightCount)) continue;
+
                 if(colon != ':') continue;
+
                 if(first == '<' && line.get() != '>') continue;
                 if(first == '[' && line.get() != ']') continue;
+
                 if(line >> extra) continue;
+
 
                 counts = next;
                 updated = true;
             }
+
             if(buffer.size() > 256) buffer.clear();
 
             // Calculate encoder movement for odometry and SLAM
