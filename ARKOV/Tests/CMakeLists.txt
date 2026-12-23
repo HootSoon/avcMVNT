@@ -138,6 +138,7 @@ set(TEST_SOURCES
     drive_controller_arm_cam_ai.cpp
     cam_ai_centerDrive.cpp
     lidar_ai_drive_controller_encoder.cpp
+    lidar_encoder_controller_comparison.cpp
 )
 
 foreach(test_file ${TEST_SOURCES})
