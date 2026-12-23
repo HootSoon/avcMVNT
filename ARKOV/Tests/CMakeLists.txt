@@ -82,6 +82,8 @@ set(SHARED_SOURCES
     ../objectDetection/OnnxAI.cpp
     ../pathfinding/breadthFirstSearch.cpp
     ../pathfinding/pathfinding.cpp
+    ../pathfollowing/continuousNode.cpp
+    ../pathfollowing/pathfollowing.cpp
 )
 
 
@@ -106,6 +108,7 @@ target_include_directories(arkov_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../utility/lidar
     ${CMAKE_CURRENT_SOURCE_DIR}/../localization
     ${CMAKE_CURRENT_SOURCE_DIR}/../pathfinding
+    ${CMAKE_CURRENT_SOURCE_DIR}/../pathfollowing
     ${unilidar_sdk2_SOURCE_DIR}/unitree_lidar_sdk/include
     ${OpenCV_INCLUDE_DIRS}
 )
