@@ -1,12 +1,26 @@
 #include "pidController.hh"
 #include <algorithm>
 
-// 10/31/2026
 /*
+    10/31/2026 - HR
     1. Modified integral portion to normalize min and max output (devide by k_i)
     2. Modified derivative portion to take derivative of velocity directly not error
+
+    12/24/2026 - HR
+    Added comments
 */
 
+
+
+/*
+ P: Proportional
+ I: Integral
+ D: Derivative
+
+ The 3 components make up the pretty much spring dampner system to control
+ a ouput value. By changing these 3 components we can create an oscillating system
+ or a smooth control.
+*/
 pidController::pidController(float p, float i, float d){
     k_p = p;
     k_i = i;
@@ -14,6 +28,7 @@ pidController::pidController(float p, float i, float d){
     
 }
 
+// This sets the target point
 void pidController::setPoint(float newSetPoint){
 
 
@@ -31,6 +46,10 @@ void pidController::reset(){
     prevValue = 0.0f;
 }
 
+/*
+Feeding the function the current value and change in time from last calculation
+it will calculate the output in order to control whatever to reach the target.
+*/ 
 float pidController::calculate(float value, float deltaT){
     float output = 0.0;
     if(deltaT <= 0.0f || (setpoint > -0.05f && setpoint < 0.05f)) { 

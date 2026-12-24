@@ -7,6 +7,10 @@
 
 Simply computes speed of wheels based on distance and angle error to get from current pose to next node
 and once the robot is within a threshold it moves onto the next and next, giving motor velocity commands.
+
+12/24/2026 - HR 
+
+Added some comments
 */
 
 
@@ -28,6 +32,15 @@ DriveCommand cnControl::calculate(
 
         const Point& target = path[currentIndex];
 
+        /*
+        Computes the distance to the target position
+        and the total distance using hypot. total dist is used
+        to compare against our tolerance for how close we need to be.
+
+        The total distance also allows us to scale the speed down towards
+        the end as we get close the last node.
+
+        */
         double dx = target.x - pose.x;
         double dy = target.y - pose.y;
         double distance = std::hypot(dx, dy);
@@ -70,6 +83,7 @@ DriveCommand cnControl::calculate(
         // Scale both wheels together to keep the same turning radius
         double peak = std::max(std::abs(left), std::abs(right));
 
+        // This scales the wheels accordingly if the peak speed would go higher than the maximum
         if(peak > maxSpeed){
             double scale = maxSpeed / peak;
             left *= scale;
