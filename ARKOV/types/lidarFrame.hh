@@ -4,6 +4,15 @@
 #include "types.hh"
 #include <cmath>
 
+/*
+Lidar frame is an important component of oru code serving to convert coordinates from raw lidar readings
+into vehicle relative coordinates and even vehicle coordinates into world coordinates.
+
+Main difference between lidar and vehicle frame is just the offsets and pitch and yaw. But because the 
+lidar is pointing towards the front of the robot, centered, and is only up from the base it is simply
+just a Z offset.
+
+*/
 namespace lidarFrame{
     inline constexpr double offsetX = 0.0;
     inline constexpr double offsetY = 0.0;

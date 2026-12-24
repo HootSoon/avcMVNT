@@ -12,13 +12,13 @@ to the target or somethign similar.
 */
 
 PathFinder pf;
-Point target = {2.0, 5.0, 0.0};
+Point target = {0.5, 1.0, 0.0};
 
 int main(){
 
     // (Centered)
     // Empty map with the vehicle at (0, 0)
-    VoxelGrid map(120, 120, 10, 0.1);
+    VoxelGrid map(100, 100, 10, 0.1);
     Particle pose{};
 
     // Simulate the snapshot normally provided by SLAM
