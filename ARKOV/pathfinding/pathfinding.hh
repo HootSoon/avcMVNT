@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-class PathFinder{
+class pathFinder{
 public:
 
     // Available pathfinding algorithms

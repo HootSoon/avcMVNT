@@ -2,7 +2,7 @@
 #include <algorithm>
 
 
-void PathFinder::updateMap(std::shared_ptr<const MapSnapshot> current){
+void pathFinder::updateMap(std::shared_ptr<const MapSnapshot> current){
 
     // Only rebuild the grid when SLAM publishes a new map
     if(current == snapshot) return;
@@ -13,7 +13,7 @@ void PathFinder::updateMap(std::shared_ptr<const MapSnapshot> current){
 }
 
 
-void PathFinder::generateMap(){
+void pathFinder::generateMap(){
 
     const VoxelGrid& map = snapshot->map;
 
@@ -43,7 +43,7 @@ void PathFinder::generateMap(){
 }
 
 
-std::vector<Point> PathFinder::solve(Point target, Algorithm algorithm) const{
+std::vector<Point> pathFinder::solve(Point target, Algorithm algorithm) const{
 
     if(!snapshot) return {};
 
