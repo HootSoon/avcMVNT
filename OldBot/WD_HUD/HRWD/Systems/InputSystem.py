@@ -512,7 +512,7 @@ class AI_Inputs:
                             self.driving, self.leftActive, self.rightActive = True, True, True 
                             return  
                 else: 
-                    self.lost_target_timer = 0  
+                    self.lost_target_timer = 0Ideal  
                  
                 if webcam_sees_target: 
                     self.center_counter = self.center_counter + 1 if centered_this_frame else 0 
