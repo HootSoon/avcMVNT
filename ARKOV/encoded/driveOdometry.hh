@@ -11,7 +11,7 @@
 class driveOdometry{
 private:
     static constexpr float PI = 3.14159265f;
-    static constexpr float DIAMETER = 0.25f;       
+    static constexpr float DIAMETER = 0.00635f;       
     static constexpr float WHEELBASE = 0.381f;
     static constexpr float CIRCUMFERENCE = PI * DIAMETER;
     static constexpr int TICKS_PER_REVOLUTION = 2376;
