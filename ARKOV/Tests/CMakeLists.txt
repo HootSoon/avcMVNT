@@ -67,6 +67,8 @@ endif()
 # 4. OpenCV
 find_package(OpenCV REQUIRED)
 
+find_package(realsense2 REQUIRED)
+
 # 5. Shared Core Sources (paths relative to ARKOV/Tests/)
 set(SHARED_SOURCES
     ../communication/tests/microControllerCom.cpp
@@ -128,6 +130,7 @@ target_link_libraries(arkov_core PUBLIC
     roarm_cpp_lite
     Threads::Threads
     ${OpenCV_LIBS}
+    ${realsense2_LIBRARY}
     ${unilidar_sdk2_SOURCE_DIR}/unitree_lidar_sdk/lib/${UNILIDAR_ARCH}/libunilidar_sdk2.a
 )
 
