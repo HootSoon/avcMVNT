@@ -36,12 +36,25 @@ public:
     ~intelCam() { cleanup(); } 
 
     bool startup();
+    bool update_frame(cv::Mat& frame);
+
+    float get_distance(int x, int y);
+
     void cleanup();
 
 private:
     // Pipeline for the realsense camera, gives high level APIs
     rs2::pipeline p;
     rs2::device dev; // Camera device
+    rs2::config cfg;
+
+    // Align depth measurements with the color camera
+    rs2::align align{RS2_STREAM_COLOR};
+
+    // Most recent camera frames
+    rs2::frameset frames;
+
+    bool running = false;
 
 };
 
