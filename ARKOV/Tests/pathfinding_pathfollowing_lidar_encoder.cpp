@@ -31,6 +31,10 @@ for localization. Utilizes parts of the previous tests and utilizes the PID cont
 12/24/2026 - HR
 
 Added comments and missing imports & aliases
+
+12/28/2026 - HR
+
+Corrected issues with the test, finalizing hopefully a working test script
 */
 
 
@@ -38,7 +42,7 @@ microcontroller stm32("/dev/ttyACM0", 115200);  // change /ttyACM* As needed
 lidar ld("/dev/ttyACM1");                       // change /ttyACM* As needed
 
 driveOdometry driveOdom;
-VoxelGrid map(100, 100, 50, 0.5);       // 50 cm cubed area per voxel
+VoxelGrid map(200, 200, 50, 0.1);       // 10 cm cubed area per voxel
 particleFilter pf(100, 0, 0, 0);
 slamManager slam(&pf, &driveOdom, &map, &ld);
 
@@ -46,29 +50,13 @@ pidController pidL(40.0f, 1.0f, 0.5f); // PID controller for left wheel
 pidController pidR(40.0f, 1.0f, 0.5f); // PID controller for right wheel
 
 
-pathFinder pfinder;
+pathFinding pfinder;
 pathFollower pfollower;
 
-bool pathGenerated = false;
-bool running = true;
+Point target{1.0, 0.0, 0.0};
 
 //-------------------------------- BORROWED FROM COMPARISON TEST ---------------------------------
 
-
-struct EncoderPose{
-    double x = 0, y = 0, theta = 0;
-    Clock::time_point time{};
-};
-
-
-int motorSpeed(int stick){
-    if(std::abs(stick) < 3000) return 0;
-    return stick * 100 / 32767;
-}
-
-double degrees(double radians){
-    return std::atan2(std::sin(radians), std::cos(radians)) * 180.0 / 3.141592653589793;
-}
 
 // Keep the latest complete pair of cumulative counts, including "E 123 : -456".
 bool readEncoders(std::string& buffer, Packet& counts){
@@ -107,86 +95,88 @@ bool readEncoders(std::string& buffer, Packet& counts){
 
 
 bool loop(){
-    EncoderPose encoder;
-    std::deque<EncoderPose> history;
     std::string buffer;
     Packet counts{};
-    DriveCommand command{};
-
-    OdometryDelta d;
+    Clock::time_point lastEncoder{};
+    Clock::time_point firstMap{};
+    bool pathGenerated = false;
 
     while(running){
+        usleep(5000);
 
-        if(readEncoders(buffer, counts)){
-            auto now = Clock::now();
+        bool updated = readEncoders(buffer, counts);
+        auto now = Clock::now();
 
-            // The first packet establishes a count baseline and has zero motion.
-            float dt = history.empty() ? 0.05f :
-                std::chrono::duration<float>(now - encoder.time).count();
+        // The first packet establishes a count baseline and has zero motion.
+        float dt = lastEncoder == Clock::time_point{} ? 0.05f :
+            std::chrono::duration<float>(now - lastEncoder).count();
 
-            if(dt > 0){
-                // One call feeds SLAM and supplies the same deltas to our baseline.
-                d = driveOdom.calcDistanceTraveled(counts.leftCount, counts.rightCount, dt);
+        // If encoder or slam data is not good then it just stops moveing
+        if(pathGenerated && now - lastEncoder >= 250ms){
+            std::cerr << "Encoder timeout\n";
+            return false;
+        }
 
-                double mid = encoder.theta + d.deltaAngle / 2.0;
-                encoder.x += d.deltaDist * std::cos(mid);
-                encoder.y += d.deltaDist * std::sin(mid);
-                encoder.theta += d.deltaAngle;
-                encoder.time = driveOdom.lastUpdate;
-
-                history.push_back(encoder);
-                while(encoder.time - history.front().time > 1s) history.pop_front();
-            }
+        OdometryDelta d{};
+        if(updated && dt > 0){
+            // One call feeds SLAM and supplies wheel velocities to the PID controllers.
+            d = driveOdom.calcDistanceTraveled(counts.leftCount, counts.rightCount, dt);
+            lastEncoder = now;
         }
 
         auto current = slam.getMap();
-        auto now = Clock::now();
-        bool encoderOK = !history.empty() && now - encoder.time < 250ms;
-        bool slamOK = current && now - current->received < 500ms;
-        
-        //check if at the end of the path and if so generate a new path to a target point
-        if(encoderOK && slamOK && !pathGenerated){
-
-            pfinder.updateMap(current);
-
-            auto path = pfinder.solve(target);
-
-            if(!path.empty()){
-
-                pfollower.updatePath(path);
-
-                pathGenerated = true;
-
-                std::cout << "Path generated: " << path.size() << " nodes" << std::endl;
+        if(!current || now - current->received >= 500ms){
+            if(pathGenerated){
+                std::cerr << "SLAM timeout\n";
+                return false;
             }
-        }
-
-        // If encoder or slam data is not good then it just stops moveing
-        if(!encoderOK || !slamOK){
-
-            stm32.send_Message("L:0 R:0", "NON");
-
-            pidL.reset();
-            pidR.reset();
-
-            usleep(20000);
+            firstMap = {};
             continue;
         }
 
-        command = pfollower.calculate(current->pose, pathFollower::Method::WAYPOINT); // Calculate desired wheel velocities based on current pose and path
+        // Only update the PID controllers on a new encoder measurement.
+        if(!updated || dt <= 0) continue;
+
+        // Generate one path to the target point after the initial scans.
+        if(!pathGenerated){
+            if(firstMap == Clock::time_point{}) firstMap = now;
+            if(now - firstMap < 1500ms) continue;
+
+            pfinder.updateMap(current);
+            auto path = pfinder.solve(target);
+
+            if(path.empty()){
+                std::cerr << "No path found\n";
+                return false;
+            }
+
+            pfollower.updatePath(path);
+            pathGenerated = true;
+            std::cout << "Path generated: " << path.size() << " nodes" << std::endl;
+            continue;
+        }
+
+        // Calculate desired wheel velocities based on current pose and path
+        DriveCommand command = pfollower.calculate(current->pose, pathFollower::Method::WAYPOINT);
+
+        if(pfollower.arrived()){
+            std::cout << "Target reached\n";
+            return true;
+        }
 
         pidL.setPoint(command.leftVelocity);
         pidR.setPoint(command.rightVelocity);
 
         // Use PID controllers to adjust wheel speeds based on desired velocities
-        float leftSpeed = pidL.calculate(d.leftVelocity, dt);
-        float rightSpeed = pidR.calculate(d.rightVelocity, dt);
+        int left = std::lround(pidL.calculate(d.leftVelocity, dt));
+        int right = std::lround(pidR.calculate(d.rightVelocity, dt));
 
-        stm32.send_Message("L:" + std::to_string(leftSpeed) +" R:" + std::to_string(rightSpeed), "NON");
+        if(!running) break;
+        stm32.send_Message("L:" + std::to_string(left) + " R:" + std::to_string(right), "NON");
     }
 
+    return true;
 }
-
 
 
 int main(){
@@ -196,20 +186,16 @@ int main(){
 
 
     try{
-        // Attempt to startup controller
+        // Attempt to startup controller (STM32)
         stm32.send_Message("L:0 R:0", "NON");
-        if(!gamepad.open() || !gamepad.startPolling()){
-            std::cerr << "Controller startup failed\n";
-            return 1;
-        }
 
         // Attempt to startup SLAM, if it works then we start loop
         // Slam is responsible for starting the lidar and particle filter, so we don't need to do that here.
         // slam manages itself and works in the background, so we just need to check if it started successfully and then we can use it.
         if(slam.startPolling()){
             stm32.serialCom.flushInput();
-            std::cout << "Center both sticks. Ctrl+C to stop.\n";
-            loop();
+            std::cout << "Waiting for SLAM. Autonomous start. Ctrl+C to stop.\n";
+            if(!loop()) status = 1;
         }else{
             std::cerr << "SLAM startup failed\n";
             status = 1;
@@ -229,7 +215,6 @@ int main(){
     }
 
     slam.stopPolling();
-    gamepad.stopPolling();
     return status;
 
 
