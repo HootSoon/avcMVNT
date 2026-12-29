@@ -131,8 +131,7 @@ float intelCam::get_distance(int x, int y){
     if (!depth)
         return 0.0f;
 
-    if (x < 0 || x >= depth.get_width() ||
-        y < 0 || y >= depth.get_height())
+    if (x < 0 || x >= depth.get_width() || y < 0 || y >= depth.get_height())
         return 0.0f;
 
     // Returns depth in meters
