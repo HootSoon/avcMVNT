@@ -50,7 +50,7 @@ pidController pidL(40.0f, 1.0f, 0.5f); // PID controller for left wheel
 pidController pidR(40.0f, 1.0f, 0.5f); // PID controller for right wheel
 
 
-pathFinding pfinder;
+pathFinder pfinder;
 pathFollower pfollower;
 
 Point target{1.5, 0.0, 0.0};
