@@ -35,6 +35,10 @@ Added comments and missing imports & aliases
 12/28/2026 - HR
 
 Corrected issues with the test, finalizing hopefully a working test script
+
+12/30/2026 - HR
+
+Inverted right motor output , added debug printout, fixed encoder issues
 */
 
 
