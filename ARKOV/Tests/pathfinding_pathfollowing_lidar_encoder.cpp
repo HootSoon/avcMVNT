@@ -169,7 +169,7 @@ bool loop(){
 
         // Use PID controllers to adjust wheel speeds based on desired velocities
         int left = std::lround(pidL.calculate(d.leftVelocity, dt));
-        int right = std::lround(pidR.calculate(d.rightVelocity * -1, dt));
+        int right = std::lround(pidR.calculate(d.rightVelocity, dt)) * -1;
 
         if(!running) break;
         stm32.send_Message("L:" + std::to_string(left) + " R:" + std::to_string(right), "NON");
