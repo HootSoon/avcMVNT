@@ -171,6 +171,34 @@ bool loop(){
         int left = std::lround(pidL.calculate(d.leftVelocity, dt));
         int right = std::lround(pidR.calculate(d.rightVelocity, dt)) * -1;
 
+        // Print vehicle information roughly 5 times a second
+        static auto lastPrint = Clock::now();
+
+        if(now - lastPrint >= 200ms){
+
+            std::cout << "X: " << current->pose.x
+                    << " | Y: " << current->pose.y
+                    << " | Heading: " << current->pose.theta * 180.0 / 3.14159265
+
+                    << " | Distance: " << d.totalDistance
+
+                    << " | Counts: " << counts.leftCount
+                    << " , " << counts.rightCount
+
+                    << " | Desired: " << command.leftVelocity
+                    << " , " << command.rightVelocity
+
+                    << " | Actual: " << d.leftVelocity
+                    << " , " << d.rightVelocity
+
+                    << " | Motors: " << left
+                    << " , " << right
+
+                    << std::endl;
+
+            lastPrint = now;
+        }
+
         if(!running) break;
         stm32.send_Message("L:" + std::to_string(left) + " R:" + std::to_string(right), "NON");
     }
