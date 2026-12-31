@@ -126,8 +126,8 @@ bool loop(){
             // One call feeds SLAM and supplies wheel velocities to the PID controllers.
             // Correct swapped encoder channels and right encoder direction
             d = driveOdom.calcDistanceTraveled(
-                counts.rightCount,
                 -counts.leftCount,
+                counts.rightCount,
                 dt
             );
             lastEncoder = now;
@@ -178,7 +178,9 @@ bool loop(){
 
         // Use PID controllers to adjust wheel speeds based on desired velocities
         int left = std::lround(pidL.calculate(d.leftVelocity, dt));
-        int right = std::lround(pidR.calculate(d.rightVelocity, dt)) * -1;
+        int right = std::lround(pidR.calculate(d.rightVelocity, dt));
+
+
 
         // Print vehicle information roughly 5 times a second
         static auto lastPrint = Clock::now();
@@ -209,7 +211,11 @@ bool loop(){
         }
 
         if(!running) break;
-        stm32.send_Message("L:" + std::to_string(left) + " R:" + std::to_string(right), "NON");
+        stm32.send_Message(
+            "L:" + std::to_string(right) +
+            " R:" + std::to_string(-left),
+            "NON"
+        );
     }
 
     return true;
