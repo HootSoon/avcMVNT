@@ -124,7 +124,12 @@ bool loop(){
         OdometryDelta d{};
         if(updated && dt > 0){
             // One call feeds SLAM and supplies wheel velocities to the PID controllers.
-            d = driveOdom.calcDistanceTraveled(counts.leftCount, counts.rightCount, dt);
+            // Correct swapped encoder channels and right encoder direction
+            d = driveOdom.calcDistanceTraveled(
+                counts.rightCount,
+                -counts.leftCount,
+                dt
+            );
             lastEncoder = now;
         }
 
