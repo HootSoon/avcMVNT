@@ -37,7 +37,7 @@ private:
     // Driving parameters (meters)
     double maxSpeed = 0.4;
     double lookaheadDistance = 0.4;
-    double targetTolerance = 0.08;
+    double targetTolerance = 0.15;
 
     // Driving algorithms
     DriveCommand waypoint(const Particle& pose);
