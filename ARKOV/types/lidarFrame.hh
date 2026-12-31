@@ -17,8 +17,8 @@ namespace lidarFrame{
     inline constexpr double offsetX = 0.0;
     inline constexpr double offsetY = 0.0;
     inline constexpr double offsetZ = 0.15;
-    inline constexpr double pitch = 0.0; // radians, positive tips +X down
-    inline constexpr double yaw = 0.0;   // radians, positive turns +X left
+    inline constexpr double pitch = 1.5707963267948966; // 90 degrees
+    inline constexpr double yaw = 0.0;
 
     inline LiDARPoint toVehicle(float x, float y, float z, float intensity){
         static const double cp = std::cos(pitch), sp = std::sin(pitch);
