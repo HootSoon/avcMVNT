@@ -46,7 +46,7 @@ microcontroller stm32("/dev/ttyACM0", 115200);  // change /ttyACM* As needed
 lidar ld("/dev/ttyACM1");                       // change /ttyACM* As needed
 
 driveOdometry driveOdom;
-VoxelGrid map(200, 200, 50, 0.25);       // 10 cm cubed area per voxel
+VoxelGrid map(200, 200, 50, 0.10);       // 10 cm cubed area per voxel
 particleFilter pf(100, 0, 0, 0);
 slamManager slam(&pf, &driveOdom, &map, &ld);
 

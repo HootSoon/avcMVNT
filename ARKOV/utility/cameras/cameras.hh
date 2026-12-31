@@ -37,6 +37,7 @@ public:
 
     bool startup();
     bool update_frame(cv::Mat& frame);
+    void display_frame(const cv::Mat& frame);
 
     float get_distance(int x, int y);
 

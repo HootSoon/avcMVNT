@@ -14,9 +14,9 @@ just a Z offset.
 
 */
 namespace lidarFrame{
-    inline constexpr double offsetX = 0.0;
+    inline constexpr double offsetX = 0.0889; // 3.5 inches in meters
     inline constexpr double offsetY = 0.0;
-    inline constexpr double offsetZ = 0.15;
+    inline constexpr double offsetZ = 0.1524; // 6 inches in meters
     inline constexpr double pitch = 1.5707963267948966; // 90 degrees
     inline constexpr double yaw = 0.0;
 

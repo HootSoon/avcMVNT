@@ -120,6 +120,14 @@ bool intelCam::update_frame(cv::Mat& frame){
     }
 }
 
+void intelCam::display_frame(const cv::Mat& frame) {
+    if (!frame.empty()) {
+        cv::imshow("Camera Feed", frame);
+        cv::waitKey(1); 
+    }
+}
+
+
 
 float intelCam::get_distance(int x, int y){
 

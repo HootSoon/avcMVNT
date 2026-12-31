@@ -30,8 +30,8 @@ private:
     static constexpr float Z_HIT_WEIGHT = 0.95f;
 
     // Odometry Noise (Bell Curve) Parameters
-    static constexpr float ODOM_TRANS_NOISE = 0.10f;        // 10% translation scaling
-    static constexpr float ODOM_TRANS_BASE_NOISE = 0.01f;   // Base translation noise (meters)
+    static constexpr float ODOM_TRANS_NOISE = 0.01f;        // 1% translation scaling
+    static constexpr float ODOM_TRANS_BASE_NOISE = 0.001f;   // Base translation noise (meters)
     static constexpr float ODOM_ROT_NOISE = 0.05f;          // 5% rotation scaling
     static constexpr float ODOM_ROT_BASE_NOISE = 0.0087266f;// Base rotation noise (radians)
 

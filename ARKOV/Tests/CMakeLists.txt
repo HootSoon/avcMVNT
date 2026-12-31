@@ -144,6 +144,7 @@ set(TEST_SOURCES
     lidar_encoder_controller_comparison.cpp
     pathfinding_breadth.cpp
     pathfinding_pathfollowing_lidar_encoder.cpp
+    cam_ai_centerDrive_realsense.cpp
 )
 
 foreach(test_file ${TEST_SOURCES})

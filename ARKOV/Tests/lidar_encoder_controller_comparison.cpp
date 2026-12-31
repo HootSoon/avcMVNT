@@ -136,7 +136,11 @@ void drive(){
 
             if(dt > 0){
                 // One call feeds SLAM and supplies the same deltas to our baseline.
-                auto d = driveOdom.calcDistanceTraveled(counts.leftCount, counts.rightCount, dt);
+                auto d = driveOdom.calcDistanceTraveled(
+                    -counts.leftCount,
+                    counts.rightCount,
+                    dt
+                );
 
                 double mid = encoder.theta + d.deltaAngle / 2.0;
                 encoder.x += d.deltaDist * std::cos(mid);
@@ -164,8 +168,11 @@ void drive(){
 
         if(!ready || !running) left = right = 0;
 
-        stm32.send_Message("L:" + std::to_string(left) +
-                           " R:" + std::to_string(right), "NON");
+        stm32.send_Message(
+            "L:" + std::to_string(right) +
+            " R:" + std::to_string(-left),
+            "NON"
+        );
 
         if(now >= nextPrint){
             nextPrint = now + 500ms;
