@@ -11,7 +11,7 @@ it is an empty snapshot map so it should pretty much computer a straight shot
 to the target or somethign similar.
 */
 
-PathFinder pf;
+pathFinder pf;
 Point target = {0.5, 1.0, 0.0};
 
 int main(){

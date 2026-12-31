@@ -76,5 +76,12 @@ std::vector<Point> pathFinder::solve(Point target, Algorithm algorithm) const{
         path.push_back(position);
     }
 
+    // Use actual starting position and target coordinates for beginning and end
+    if(!path.empty()){
+
+        path.front() = {pose.x, pose.y, 0.0};
+        path.back() = target;
+    }
+
     return path;
 }

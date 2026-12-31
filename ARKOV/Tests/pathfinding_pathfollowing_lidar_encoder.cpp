@@ -35,6 +35,10 @@ Added comments and missing imports & aliases
 12/28/2026 - HR
 
 Corrected issues with the test, finalizing hopefully a working test script
+
+12/30/2026 - HR
+
+Inverted right motor output , added debug printout, fixed encoder issues
 */
 
 
@@ -50,7 +54,7 @@ pidController pidL(40.0f, 1.0f, 0.5f); // PID controller for left wheel
 pidController pidR(40.0f, 1.0f, 0.5f); // PID controller for right wheel
 
 
-pathFinding pfinder;
+pathFinder pfinder;
 pathFollower pfollower;
 
 Point target{0.5, 0.5, 0.0};
@@ -169,7 +173,35 @@ bool loop(){
 
         // Use PID controllers to adjust wheel speeds based on desired velocities
         int left = std::lround(pidL.calculate(d.leftVelocity, dt));
-        int right = std::lround(pidR.calculate(d.rightVelocity * -1, dt));
+        int right = std::lround(pidR.calculate(d.rightVelocity, dt)) * -1;
+
+        // Print vehicle information roughly 5 times a second
+        static auto lastPrint = Clock::now();
+
+        if(now - lastPrint >= 200ms){
+
+            std::cout << "X: " << current->pose.x
+                    << " | Y: " << current->pose.y
+                    << " | Heading: " << current->pose.theta * 180.0 / 3.14159265
+
+                    << " | Distance: " << d.totalDistance
+
+                    << " | Counts: " << counts.leftCount
+                    << " , " << counts.rightCount
+
+                    << " | Desired: " << command.leftVelocity
+                    << " , " << command.rightVelocity
+
+                    << " | Actual: " << d.leftVelocity
+                    << " , " << d.rightVelocity
+
+                    << " | Motors: " << left
+                    << " , " << right
+
+                    << std::endl;
+
+            lastPrint = now;
+        }
 
         if(!running) break;
         stm32.send_Message("L:" + std::to_string(left) + " R:" + std::to_string(right), "NON");
