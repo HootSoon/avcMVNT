@@ -12,9 +12,11 @@
 #include <chrono>
 #include <cmath>
 #include <csignal>
+#include <random>
 #include <sstream>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
@@ -39,6 +41,10 @@ Corrected issues with the test, finalizing hopefully a working test script
 12/30/2026 - HR
 
 Inverted right motor output , added debug printout, fixed encoder issues
+
+1/1/2027 - HR
+
+Generates random position now after it reaches its end target, hopefully can have it keep running and see if it can keep getting to targets.
 */
 
 
@@ -58,6 +64,7 @@ pathFinder pfinder;
 pathFollower pfollower;
 
 Point target{3.0, 0.0, 0.0};
+constexpr double minTargetDistance = 2.0; // meters from the current SLAM pose
 
 //-------------------------------- BORROWED FROM COMPARISON TEST ---------------------------------
 
@@ -103,7 +110,9 @@ bool loop(){
     Packet counts{};
     Clock::time_point lastEncoder{};
     Clock::time_point firstMap{};
-    bool pathGenerated = false;
+    Clock::time_point lastTargetScan{};
+    bool firstTarget = true;
+    std::mt19937 rng(std::random_device{}());
 
     while(running){
         usleep(5000);
@@ -116,7 +125,7 @@ bool loop(){
             std::chrono::duration<float>(now - lastEncoder).count();
 
         // If encoder or slam data is not good then it just stops moveing
-        if(pathGenerated && now - lastEncoder >= 250ms){
+        if(!firstTarget && now - lastEncoder >= 250ms){
             std::cerr << "Encoder timeout\n";
             return false;
         }
@@ -135,7 +144,7 @@ bool loop(){
 
         auto current = slam.getMap();
         if(!current || now - current->received >= 500ms){
-            if(pathGenerated){
+            if(!firstTarget){
                 std::cerr << "SLAM timeout\n";
                 return false;
             }
@@ -146,22 +155,50 @@ bool loop(){
         // Only update the PID controllers on a new encoder measurement.
         if(!updated || dt <= 0) continue;
 
-        // Generate one path to the target point after the initial scans.
-        if(!pathGenerated){
+        // Wait for the initial scans only before the first target.
+        if(firstTarget){
             if(firstMap == Clock::time_point{}) firstMap = now;
             if(now - firstMap < 1500ms) continue;
+        }
 
+        if(firstTarget || pfollower.arrived()){
+            if(current->received <= lastTargetScan) continue;
+            lastTargetScan = current->received;
             pfinder.updateMap(current);
-            auto path = pfinder.solve(target);
+            std::vector<Point> path;
 
-            if(path.empty()){
-                std::cerr << "No path found\n";
-                return false;
+            if(firstTarget){
+                path = pfinder.solve(target);
+                if(path.empty()){
+                    std::cerr << "No path to first target\n";
+                    return false;
+                }
+                firstTarget = false;
+            }else{
+                const auto& grid = current->map;
+                std::uniform_int_distribution<int> randomX(0, grid.sizeX - 1);
+                std::uniform_int_distribution<int> randomY(0, grid.sizeY - 1);
+
+                // Limit attempts per scan so we keep reading encoders while stopped.
+                for(int i = 0; i < 16 && running; i++){
+                    Point candidate = grid.center({randomX(rng), randomY(rng), 0});
+                    candidate.z = 0.0;
+                    if(std::hypot(candidate.x - current->pose.x,
+                                  candidate.y - current->pose.y) < minTargetDistance) continue;
+
+                    // BFS rejects blocked cells and targets with no route from our pose.
+                    path = pfinder.solve(candidate);
+                    if(path.empty()) continue;
+                    target = candidate;
+                    break;
+                }
+
+                if(path.empty()) continue; // Stay stopped and retry on the next scan.
             }
 
             pfollower.updatePath(path);
-            pathGenerated = true;
-            std::cout << "Path generated: " << path.size() << " nodes" << std::endl;
+            std::cout << "Target: (" << target.x << ", " << target.y
+                      << ") | Path: " << path.size() << " nodes" << std::endl;
             continue;
         }
 
@@ -169,10 +206,12 @@ bool loop(){
         DriveCommand command = pfollower.calculate(current->pose, pathFollower::Method::WAYPOINT);
 
         if(pfollower.arrived()){
-            std::cout << "Target reached\n";
-            // Generate new target point to drive to
-            target = {};
-            pfinder.solve(target)
+            stm32.send_Message("L:0 R:0", "NON");
+            pidL.reset();
+            pidR.reset();
+            lastTargetScan = current->received;
+            std::cout << "Target reached. Looking for next target." << std::endl;
+            continue;
         }
 
         pidL.setPoint(command.leftVelocity);
