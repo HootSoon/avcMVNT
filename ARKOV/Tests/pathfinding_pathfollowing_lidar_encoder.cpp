@@ -170,7 +170,9 @@ bool loop(){
 
         if(pfollower.arrived()){
             std::cout << "Target reached\n";
-            return true;
+            // Generate new target point to drive to
+            target = {};
+            pfinder.solve(target)
         }
 
         pidL.setPoint(command.leftVelocity);
